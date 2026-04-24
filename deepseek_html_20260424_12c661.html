@@ -1,0 +1,118 @@
+<!-- simulation.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Spectra Lab | Interactive Simulation</title><link rel="stylesheet" href="style.css">
+<style>
+  .sim-card {
+    background: #f0f4fa;
+    border-radius: 2rem;
+    padding: 2rem;
+    margin: 2rem auto;
+    max-width: 1000px;
+  }
+  .sim-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    justify-content: center;
+    margin: 2rem 0;
+  }
+  .ctrl-group {
+    background: white;
+    padding: 1rem;
+    border-radius: 1rem;
+    min-width: 200px;
+  }
+  canvas {
+    background: #111;
+    border-radius: 1rem;
+    width: 100%;
+    height: 300px;
+    display: block;
+    margin: 1rem 0;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  }
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin: 1rem;
+    font-size: 0.9rem;
+  }
+  .legend span {
+    display: inline-block;
+    width: 20px;
+    height: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+</style>
+</head>
+<body>
+<header><div class="logo">🎛️ Spectra Lab — Interactive Simulator</div><div class="tagline">Adjust parameters & watch the spectrum evolve</div></header>
+<nav>...</nav>
+<main>
+<div class="sim-card">
+  <h2 style="color:#00337c;">Beer‑Lambert & UV‑Vis Simulator</h2>
+  <p>Choose a compound, change concentration (c) and path length (l) — see absorbance spectrum update in real time.</p>
+  <div class="sim-controls">
+    <div class="ctrl-group"><label>⚗️ Compound:</label><select id="compoundSelect"><option value="1">Benzene (λmax 255 nm)</option><option value="2">Acetone (λmax 270 nm)</option><option value="3">Anthracene (λmax 375 nm)</option></select></div>
+    <div class="ctrl-group"><label>📊 Concentration (c) / mM:</label><input type="range" id="concSlider" min="0" max="2" step="0.01" value="1.0"><span id="concVal">1.00</span> mM</div>
+    <div class="ctrl-group"><label>📏 Path length (l) / cm:</label><input type="range" id="pathSlider" min="0.2" max="2" step="0.05" value="1.0"><span id="pathVal">1.00</span> cm</div>
+  </div>
+  <canvas id="specCanvas" width="800" height="300" style="width:100%; height:auto; background:#0a0f1a;"></canvas>
+  <div class="legend"><span style="background:#ffaa44;"></span> Simulated Absorbance (A = ε·c·l)</div>
+  <p style="text-align:center; font-size:0.9rem;">💡 Beer‑Lambert law: A = ε c l. Higher c or l increases peak intensity.</p>
+</div>
+<div class="sim-card">
+  <h2 style="color:#00337c;">⚡ Flame Photometry Simulator</h2>
+  <p>Select an element, see its characteristic emission color & intensity.</p>
+  <div class="sim-controls"><div class="ctrl-group"><label>🔥 Element:</label><select id="elementSelect"><option value="Na">Sodium (Na) — intense yellow 589 nm</option><option value="K">Potassium (K) — lilac 766 nm</option><option value="Ca">Calcium (Ca) — orange‑red 622 nm</option><option value="Li">Lithium (Li) — crimson 671 nm</option></select></div></div>
+  <div id="flameDisplay" style="background:#222; border-radius:2rem; padding:1.5rem; text-align:center; transition:0.2s;"><div style="font-size:2rem;" id="flameEmoji">🔥🧪</div><div id="flameColorBox" style="width:100%; height:80px; border-radius:1rem; margin-top:10px; background:#444;"></div><p id="flameDesc">Sodium gives a bright yellow flame</p></div>
+</div>
+</main>
+<footer>...</footer><button id="topBtn">↑ Top</button>
+<script>
+  const canvas = document.getElementById('specCanvas');
+  const ctx = canvas.getContext('2d');
+  let width = 800, height = 300;
+  function resizeCanvas() { const rect = canvas.parentElement.clientWidth; canvas.width = Math.min(800, rect-20); canvas.height = 280; width=canvas.width; height=canvas.height; drawSpectrum(); }
+  window.addEventListener('resize', resizeCanvas);
+  const compounds = {1:{nm:255,eps:1.2,name:"Benzene"},2:{nm:270,eps:1.0,name:"Acetone"},3:{nm:375,eps:1.5,name:"Anthracene"}};
+  function gaussian(x, mu, sigma, amp) { return amp * Math.exp(-Math.pow((x-mu),2)/(2*sigma*sigma)); }
+  function drawSpectrum() {
+    const compound = compounds[document.getElementById('compoundSelect').value];
+    const conc = parseFloat(document.getElementById('concSlider').value);
+    const path = parseFloat(document.getElementById('pathSlider').value);
+    const epsilon = compound.eps;
+    const peakA = epsilon * conc * path;
+    const mu = compound.nm;
+    const sigma = 25;
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle = "#0a0f1a"; ctx.fillRect(0,0,width,height);
+    for(let x=0; x<width; x++){
+      const wl = 200 + (x/width)*(700-200);
+      let intensity = gaussian(wl, mu, sigma, peakA);
+      if(intensity>1.8) intensity=1.8;
+      const barHeight = (intensity/1.8)*height;
+      const y = height - barHeight;
+      ctx.fillStyle = `rgba(255, 170, 68, ${Math.min(0.9, intensity/1.5+0.2)})`;
+      ctx.fillRect(x, y, 1, barHeight);
+    }
+    ctx.strokeStyle = "#ffcc88"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(0,height-1); ctx.lineTo(width,height-1); ctx.stroke();
+    ctx.fillStyle = "#ffdd99"; ctx.font="12px monospace";
+    ctx.fillText(`λmax ≈ ${compound.nm} nm  |  A = ${peakA.toFixed(3)}  (ε·c·l)`, 15, 30);
+    document.getElementById('concVal').innerText = conc.toFixed(2);
+    document.getElementById('pathVal').innerText = path.toFixed(2);
+  }
+  document.getElementById('compoundSelect').addEventListener('change', drawSpectrum);
+  document.getElementById('concSlider').addEventListener('input', drawSpectrum);
+  document.getElementById('pathSlider').addEventListener('input', drawSpectrum);
+  const elemMap = {Na:{color:"#FFD966",desc:"Sodium — intense yellow flame (589 nm)",emoji:"🟡"}, K:{color:"#C58CFF",desc:"Potassium — lilac/violet flame (766 nm)",emoji:"🟣"}, Ca:{color:"#FF8C42",desc:"Calcium — orange‑red flame (622 nm)",emoji:"🟠"}, Li:{color:"#E34234",desc:"Lithium — crimson red flame (671 nm)",emoji:"🔴"}};
+  function updateFlame(){ const el = document.getElementById('elementSelect').value; const data = elemMap[el]; document.getElementById('flameColorBox').style.background = data.color; document.getElementById('flameDesc').innerHTML = data.desc; document.getElementById('flameEmoji').innerHTML = `🔥 ${data.emoji} 🔥`; }
+  document.getElementById('elementSelect').addEventListener('change', updateFlame);
+  resizeCanvas(); drawSpectrum(); updateFlame();
+</script>
+</body>
+</html>
